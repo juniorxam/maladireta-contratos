@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 
-from mala_direta import TIPOS, exemplos, gerar_lote, ler_planilha, nome_seguro
+from mala_direta import TIPOS, gerar_lote, ler_planilha, nome_seguro
 
 
 st.set_page_config(page_title="Mala Direta Hospitalar", page_icon="📄", layout="wide")
@@ -29,11 +29,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-def compactar(registros, hospital, formato, erros=(), teste=False):
+def compactar(registros, hospital, formato, erros=()):
     temporaria = Path(tempfile.gettempdir()) / f"mala-direta-{uuid4().hex}"
     temporaria.mkdir()
     try:
-        lote = gerar_lote(registros, hospital, temporaria, teste, formato, erros)
+        lote = gerar_lote(registros, hospital, temporaria, formato, erros)
         dados = BytesIO()
         with ZipFile(dados, "w", ZIP_DEFLATED) as zip_lote:
             for arquivo in sorted(lote.rglob("*")):
@@ -120,24 +120,4 @@ def emissao():
     baixar_lote("lote", chave)
 
 
-def demonstracao():
-    with st.container(border=True):
-        st.subheader("Teste com dados fictícios")
-        st.write("Gera um compromisso, uma prorrogação e o relatório de teste.")
-        formato = st.selectbox("Formato do teste", ["PDF", "Word"])
-        if st.button("Gerar teste fictício", type="primary"):
-            try:
-                with st.spinner("Preparando o teste…"):
-                    dados, nome = compactar(exemplos(), "Hospital Exemplo", formato, teste=True)
-                st.session_state["teste"] = (formato, dados, nome)
-            except Exception as erro:
-                st.session_state.pop("teste", None)
-                st.error(str(erro))
-        baixar_lote("teste", formato)
-
-
-lote, teste = st.tabs(["Gerar lote", "Teste fictício"])
-with lote:
-    emissao()
-with teste:
-    demonstracao()
+emissao()

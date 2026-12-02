@@ -1,6 +1,6 @@
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 import re
@@ -258,13 +258,13 @@ def converter_pdf(pasta, quantidade):
         raise RuntimeError(f"Falha ao exportar os termos. Verifique se o Microsoft Word está instalado e configurado.\n{detalhe}")
 
 
-def relatorio_pdf(arquivo, hospital, registros, erros, teste):
+def relatorio_pdf(arquivo, hospital, registros, erros):
     estilos = getSampleStyleSheet()
     total = Counter(r.tipo for r in registros)
     avisos = [(r.linha, r.tipo, "Incluído com aviso", " / ".join(r.avisos)) for r in registros if r.avisos]
     pendencias = avisos + [(linha, tipo, "Fora do lote", motivo) for linha, tipo, motivo in erros]
     itens = [
-        Paragraph("Relatório de emissão de termos" + (" - TESTE" if teste else ""), estilos["Title"]),
+        Paragraph("Relatório de emissão de termos", estilos["Title"]),
         Paragraph(f"<b>Hospital</b> {escape(hospital)}", estilos["Normal"]),
         Paragraph(f"<b>Emissão</b> {datetime.now():%d/%m/%Y %H:%M}", estilos["Normal"]),
         Spacer(1, 14),
@@ -313,17 +313,16 @@ def caminho_disponivel(base, extensao, preparo, final):
     return nome
 
 
-def gerar_lote(registros, hospital, destino, teste=False, formato="PDF", erros=()):
+def gerar_lote(registros, hospital, destino, formato="PDF", erros=()):
     hospital = nome_seguro(hospital)
     if not hospital:
         raise ValueError("Informe o nome do hospital.")
     if not registros:
         raise ValueError("Nenhum registro para gerar.")
     destino = Path(destino)
-    nome = f"TESTE - {hospital}" if teste else hospital
     temporaria = destino / f'.mala-direta-{uuid4().hex}'
     temporaria.mkdir()
-    final = destino / nome
+    final = destino / hospital
     preparados = []
     publicados = []
     try:
@@ -350,7 +349,7 @@ def gerar_lote(registros, hospital, destino, teste=False, formato="PDF", erros=(
                 arquivo.with_suffix(".docx").unlink()
         nome_relatorio = caminho_disponivel("Relatório do lote", ".pdf", temporaria, final)
         relatorio = temporaria / nome_relatorio
-        relatorio_pdf(relatorio, hospital, registros, erros, teste)
+        relatorio_pdf(relatorio, hospital, registros, erros)
         preparados.append((relatorio, final / nome_relatorio))
         if not final.exists():
             temporaria.rename(final)
@@ -369,24 +368,3 @@ def gerar_lote(registros, hospital, destino, teste=False, formato="PDF", erros=(
         if temporaria.exists():
             shutil.rmtree(temporaria)
     return final
-
-
-def exemplos():
-    inicio = date(2026, 12, 1)
-    fim = inicio + timedelta(days=364)
-    valores = {
-        "Nº PROCESSO": "TESTE-001", "NOME": "PESSOA FICTÍCIA DE TESTE",
-        "CPF": "00000000000", "ESTADO CIVIL": "SOLTEIRO(A)",
-        "NACIONALIDADE": "Brasileira", "ENDEREÇO RESIDENCIAL": "Rua Exemplo, 100",
-        "BAIRRO": "Bairro Exemplo", "MUNICIPIO": "Palmas", "UF": "Tocantins",
-        "CEP": "00000000", "CARGO": "Psicólogo", "CARGA HORÁRIA": 180,
-        "ORGAO": "Secretaria da Saúde", "VIGÊNCIA": 365, "REMUNERAÇÃO": 3100,
-        "DOTAÇÃO ORÇAMENTÁRIA": "0000000000000", "ELEMENTO DE DESPESA": "000000",
-        "SITUAÇÃO": "NOVO CONTRATO", "DATA_INICIO": inicio, "INÍCIO": inicio, "TÉRMINO": fim,
-    }
-    cargos = carregar_cargos()
-    primeiro = preparar(2, valores, cargos)
-    inicio = fim + timedelta(days=1)
-    valores.update({"SITUAÇÃO": "PRORROGAÇÃO", "DATA_INICIO": inicio, "INÍCIO": inicio,
-                    "TÉRMINO": inicio + timedelta(days=364)})
-    return [primeiro, preparar(3, valores, cargos)]
