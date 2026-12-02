@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import streamlit as st
 
-from mala_direta import TIPOS, gerar_lote, ler_planilha, nome_seguro
+from mala_direta import RECURSOS, TIPOS, gerar_lote, ler_planilha, nome_seguro
 
 
 st.set_page_config(page_title="Mala Direta Hospitalar", page_icon="📄", layout="wide")
@@ -29,11 +29,11 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
-def compactar(registros, hospital, formato, erros=()):
+def compactar(registros, hospital, formato, erros=(), modelos=None):
     temporaria = Path(tempfile.gettempdir()) / f"mala-direta-{uuid4().hex}"
     temporaria.mkdir()
     try:
-        lote = gerar_lote(registros, hospital, temporaria, formato, erros)
+        lote = gerar_lote(registros, hospital, temporaria, formato, erros, modelos)
         dados = BytesIO()
         with ZipFile(dados, "w", ZIP_DEFLATED) as zip_lote:
             for arquivo in sorted(lote.rglob("*")):
@@ -63,6 +63,27 @@ def detalhes(registros, erros):
     return sorted(linhas, key=lambda item: item["Linha"])
 
 
+def arquivos_de_apoio():
+    falta_lista = not (RECURSOS / "LISTA DE CARGOS.xlsx").is_file()
+    faltam_modelos = {tipo: titulo for tipo, titulo in TIPOS.items()
+                      if not (RECURSOS / "modelos" / f"Modelo - {titulo}.docx").is_file()}
+    lista, modelos = None, {}
+    if falta_lista or faltam_modelos:
+        with st.expander("Arquivos de apoio", expanded=True):
+            if falta_lista:
+                arquivo = st.file_uploader("Lista oficial de cargos (.xlsx)", type=["xlsx"], key="lista_cargos")
+                if arquivo:
+                    lista = arquivo.getvalue()
+            if faltam_modelos:
+                st.caption("Use os modelos com campos de mala direta. Envie somente os modelos para os tipos de termo do lote.")
+            for tipo, titulo in faltam_modelos.items():
+                arquivo = st.file_uploader(f"Modelo de {titulo.removeprefix('Termo de ')} (.docx)",
+                                           type=["docx"], key=f"modelo_{tipo}")
+                if arquivo:
+                    modelos[tipo] = arquivo.getvalue()
+    return lista, modelos, falta_lista and lista is None, faltam_modelos
+
+
 def emissao():
     with st.container(border=True):
         st.subheader("Planilha do hospital")
@@ -70,14 +91,19 @@ def emissao():
         hospital = esquerda.text_input("Nome do hospital", placeholder="Ex. Hospital Regional")
         formato = direita.selectbox("Formato dos termos", ["PDF", "Word"])
         arquivo = st.file_uploader("Selecione a planilha do hospital", type=["xlsx"], max_upload_size=15)
+    lista, modelos, falta_lista, faltam_modelos = arquivos_de_apoio()
     if arquivo is None:
         st.session_state.pop("lote", None)
+        return
+    if falta_lista:
+        st.session_state.pop("lote", None)
+        st.info("Envie a lista oficial de cargos em Arquivos de apoio para conferir a planilha.")
         return
     dados = arquivo.getvalue()
     try:
         abas = ler_planilha(BytesIO(dados))
         aba = st.selectbox("Aba da planilha", abas)
-        registros, erros = ler_planilha(BytesIO(dados), aba)
+        registros, erros = ler_planilha(BytesIO(dados), aba, lista)
     except Exception as erro:
         st.session_state.pop("lote", None)
         st.error(f"Não foi possível conferir a planilha. {erro}")
@@ -100,7 +126,12 @@ def emissao():
             st.info("Nenhuma linha nessa situação.")
     else:
         st.info("A aba selecionada está vazia.")
+    faltam = [titulo for tipo, titulo in faltam_modelos.items()
+              if tipo not in modelos and any(r.tipo == tipo for r in registros)]
+    if faltam:
+        st.info("Envie os modelos necessários para este lote em Arquivos de apoio. " + ", ".join(faltam) + ".")
     chave = (sha256(dados).digest(), aba, hospital, formato,
+             tuple((tipo, sha256(conteudo).digest()) for tipo, conteudo in modelos.items()),
              repr([(r.linha, r.tipo, r.dados, r.avisos) for r in registros]), repr(erros))
     if st.session_state.get("lote", (None,))[0] != chave:
         st.session_state.pop("lote", None)
@@ -109,10 +140,10 @@ def emissao():
         confirmado = st.checkbox(f"Incluir {avisos} linha(s) com aviso e deixar {len(erros)} linha(s) impedida(s) fora do lote.",
                                  key=f"confirmar_{sha256(repr(chave).encode()).hexdigest()}")
     if st.button("Gerar termos e relatório", type="primary",
-                 disabled=not (nome_seguro(hospital) and registros and confirmado)):
+                 disabled=not (nome_seguro(hospital) and registros and confirmado and not faltam)):
         try:
             with st.spinner("Gerando os termos e o relatório…"):
-                conteudo, nome = compactar(registros, hospital, formato, erros)
+                conteudo, nome = compactar(registros, hospital, formato, erros, modelos)
             st.session_state["lote"] = (chave, conteudo, nome)
         except Exception as erro:
             st.session_state.pop("lote", None)

@@ -2,6 +2,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from pathlib import Path
 import re
 import shutil
@@ -67,11 +68,11 @@ def chave_cargo(valor):
     return " ".join(com_hifen.split())
 
 
-def carregar_cargos():
+def carregar_cargos(conteudo=None):
     arquivo = RECURSOS / "LISTA DE CARGOS.xlsx"
-    if not arquivo.is_file():
-        raise ValueError("Coloque LISTA DE CARGOS.xlsx na pasta recursos do aplicativo.")
-    with arquivo.open("rb") as entrada:
+    if conteudo is None and not arquivo.is_file():
+        raise ValueError("Carregue a lista de cargos nos arquivos de apoio.")
+    with (BytesIO(conteudo) if conteudo is not None else arquivo.open("rb")) as entrada:
         livro = load_workbook(entrada, read_only=True, data_only=True)
         try:
             if "CARGOS" not in livro:
@@ -180,7 +181,7 @@ def preparar(linha, valores, cargos):
     return Registro(linha, tipo, dados, avisos)
 
 
-def ler_planilha(arquivo, aba=None):
+def ler_planilha(arquivo, aba=None, lista_cargos=None):
     livro = load_workbook(arquivo, read_only=True, data_only=True)
     opcoes = {}
     try:
@@ -196,7 +197,7 @@ def ler_planilha(arquivo, aba=None):
             return list(opcoes)
         if aba not in opcoes:
             raise ValueError("Selecione uma aba compatível.")
-        cargos = carregar_cargos()
+        cargos = carregar_cargos(lista_cargos)
         registros, erros = [], []
         for linha, itens in enumerate(livro[aba].values, 1):
             if linha == 1 or not any(texto(v) for v in itens):
@@ -221,9 +222,10 @@ def nome_seguro(valor):
     return f"_{nome}" if nome.split(".")[0].upper() in reservados else nome
 
 
-def gerar_documento(tipo, dados, destino):
+def gerar_documento(tipo, dados, destino, modelo_enviado=None):
     origem = RECURSOS / "modelos" / f"Modelo - {TIPOS[tipo]}.docx"
-    with ZipFile(origem) as modelo, ZipFile(destino, "w") as saida:
+    fonte = origem if modelo_enviado is None else BytesIO(modelo_enviado)
+    with ZipFile(fonte) as modelo, ZipFile(destino, "w") as saida:
         for item in modelo.infolist():
             conteudo = modelo.read(item)
             if item.filename == "word/document.xml":
@@ -313,7 +315,7 @@ def caminho_disponivel(base, extensao, preparo, final):
     return nome
 
 
-def gerar_lote(registros, hospital, destino, formato="PDF", erros=()):
+def gerar_lote(registros, hospital, destino, formato="PDF", erros=(), modelos=None):
     hospital = nome_seguro(hospital)
     if not hospital:
         raise ValueError("Informe o nome do hospital.")
@@ -335,7 +337,7 @@ def gerar_lote(registros, hospital, destino, formato="PDF", erros=()):
             nome_saida = caminho_disponivel(base, extensao, pasta_tipo, pasta_final)
             arquivo = pasta_tipo / nome_saida
             word = arquivo.with_suffix(".docx")
-            gerar_documento(r.tipo, r.dados, word)
+            gerar_documento(r.tipo, r.dados, word, modelos.get(r.tipo) if modelos else None)
             if formato == "PDF":
                 # Reserva o nome de saída antes de exportar os documentos em lote.
                 arquivo.touch()

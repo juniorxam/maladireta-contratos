@@ -27,3 +27,5 @@ A lista de cargos usa a aba **CARGOS** e o cabeçalho **CARGO** em A1. Os modelo
 ## Gerar um lote
 
 Informe o hospital, carregue a planilha Excel e escolha a aba. Confira as linhas com avisos e impedimentos antes de gerar. O ZIP contém uma pasta com o nome do hospital, os termos nomeados como **Nome do servidor - Cargo** e o **Relatório do lote.pdf**.
+
+Se a pasta de recursos não estiver disponível, a seção **Arquivos de apoio** permite enviar a lista oficial e os modelos necessários na própria interface. Os envios são usados na sessão atual. Use os modelos com campos de mala direta incluídos no pacote local.
