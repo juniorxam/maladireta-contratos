@@ -1,0 +1,29 @@
+# Mala Direta Hospitalar
+
+Aplicação Streamlit para gerar termos de compromisso e prorrogação por hospital. O aplicativo lê a planilha Excel, confere cargos e datas, separa os documentos por situação e disponibiliza um ZIP com os termos e o relatório de emissão.
+
+## Executar no Windows
+
+1. Instale Python 3.10 ou superior.
+2. No pacote local, abra **Abrir Mala Direta.bat**. O atalho instala as dependências na primeira execução e abre o aplicativo no navegador.
+3. Para executar a partir do clone, instale as dependências com `py -3 -m pip install -r requirements.txt` e inicie com `py -3 -m streamlit run app.py`.
+
+O servidor fica disponível apenas neste computador. O formato **PDF** usa a instalação local do Microsoft Word para converter os termos. O formato **Word** gera DOCX e também inclui o relatório em PDF.
+
+## Recursos locais
+
+O pacote local já inclui os recursos. Ao clonar o repositório público, monte esta pasta com os arquivos aprovados para uso interno:
+
+```text
+recursos/
+  LISTA DE CARGOS.xlsx
+  modelos/
+    Modelo - Termo de Compromisso.docx
+    Modelo - Termo de Prorrogação.docx
+```
+
+A lista de cargos usa a aba **CARGOS** e o cabeçalho **CARGO** em A1. Os modelos usam os campos de mala direta do aplicativo original. Guarde as planilhas dos hospitais e os documentos emitidos fora do repositório público.
+
+## Gerar um lote
+
+Informe o hospital, carregue a planilha Excel e escolha a aba. Confira as linhas com avisos e impedimentos antes de gerar. O ZIP contém uma pasta com o nome do hospital, os termos nomeados como **Nome do servidor - Cargo** e o **Relatório do lote.pdf**.

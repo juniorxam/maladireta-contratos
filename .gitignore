@@ -1,0 +1,8 @@
+recursos/
+*.xlsx
+*.docx
+*.pdf
+*.zip
+__pycache__/
+.venv/
+.streamlit/secrets.toml
