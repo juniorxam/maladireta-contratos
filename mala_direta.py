@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import unicodedata
 from xml.sax.saxutils import escape
 from uuid import uuid4
@@ -246,6 +248,9 @@ def gerar_documento(tipo, dados, destino, modelo_enviado=None):
 
 
 def converter_pdf(pasta, quantidade):
+    if sys.platform != "win32":
+        converter_pdf_libreoffice(pasta)
+        return
     try:
         resultado = subprocess.run(
             ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
@@ -258,6 +263,29 @@ def converter_pdf(pasta, quantidade):
     if resultado.returncode:
         detalhe = resultado.stderr.strip()
         raise RuntimeError(f"Falha ao exportar os termos. Verifique se o Microsoft Word está instalado e configurado.\n{detalhe}")
+
+
+def converter_pdf_libreoffice(pasta):
+    executavel = shutil.which("soffice") or shutil.which("libreoffice")
+    if executavel is None:
+        raise RuntimeError("O LibreOffice Writer ainda não está disponível no servidor. Confira a instalação de packages.txt ou escolha o formato Word.")
+    with TemporaryDirectory(prefix="mala-direta-office-") as perfil:
+        for titulo in TIPOS.values():
+            diretorio = pasta.resolve() / titulo
+            arquivos = sorted(diretorio.glob("*.docx"))
+            for inicio in range(0, len(arquivos), 50):
+                lote = arquivos[inicio:inicio + 50]
+                for arquivo in lote:
+                    arquivo.with_suffix(".pdf").unlink(missing_ok=True)
+                comando = [executavel, f"-env:UserInstallation={Path(perfil).as_uri()}",
+                           "--headless", "--convert-to", "pdf:writer_pdf_Export",
+                           "--outdir", str(diretorio), *map(str, lote)]
+                try:
+                    resultado = subprocess.run(comando, capture_output=True, timeout=45 + 12 * len(lote))
+                except subprocess.TimeoutExpired as erro:
+                    raise RuntimeError("O LibreOffice excedeu o tempo de exportação do lote.") from erro
+                if resultado.returncode or any(not f.with_suffix(".pdf").is_file() for f in lote):
+                    raise RuntimeError(f"O LibreOffice não conseguiu exportar todos os arquivos de {titulo}.")
 
 
 def relatorio_pdf(arquivo, hospital, registros, erros):
@@ -347,7 +375,7 @@ def gerar_lote(registros, hospital, destino, formato="PDF", erros=(), modelos=No
             for arquivo, _ in preparados:
                 with arquivo.open("rb") as saida_pdf:
                     if saida_pdf.read(5) != b"%PDF-":
-                        raise ValueError("O Word não gerou todos os PDFs do lote.")
+                        raise ValueError("O conversor não gerou todos os PDFs do lote.")
                 arquivo.with_suffix(".docx").unlink()
         nome_relatorio = caminho_disponivel("Relatório do lote", ".pdf", temporaria, final)
         relatorio = temporaria / nome_relatorio
