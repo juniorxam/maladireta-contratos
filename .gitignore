@@ -1,4 +1,3 @@
-recursos/
 *.xlsx
 *.docx
 *.pdf
@@ -6,3 +5,9 @@ recursos/
 __pycache__/
 .venv/
 .streamlit/secrets.toml
+/recursos/*
+!/recursos/LISTA DE CARGOS.xlsx
+!/recursos/modelos/
+/recursos/modelos/*
+!/recursos/modelos/Modelo - Termo de Compromisso.docx
+!/recursos/modelos/Modelo - Termo de Prorrogação.docx

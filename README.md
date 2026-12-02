@@ -10,9 +10,9 @@ Aplicação Streamlit para gerar termos de compromisso e prorrogação por hospi
 
 O servidor fica disponível apenas neste computador. O formato **PDF** usa a instalação local do Microsoft Word para converter os termos. O formato **Word** gera DOCX e também inclui o relatório em PDF.
 
-## Recursos locais
+## Modelos e lista de cargos
 
-O pacote local já inclui os recursos. Ao clonar o repositório público, monte esta pasta com os arquivos aprovados para uso interno:
+O repositório e o pacote para Windows já incluem a lista de cargos e os dois modelos. O aplicativo os carrega automaticamente da pasta abaixo. A equipe só precisa selecionar a planilha do hospital.
 
 ```text
 recursos/
@@ -28,4 +28,4 @@ A lista de cargos usa a aba **CARGOS** e o cabeçalho **CARGO** em A1. Os modelo
 
 Informe o hospital, carregue a planilha Excel e escolha a aba. Confira as linhas com avisos e impedimentos antes de gerar. O ZIP contém uma pasta com o nome do hospital, os termos nomeados como **Nome do servidor - Cargo** e o **Relatório do lote.pdf**.
 
-Se a pasta de recursos não estiver disponível, a seção **Arquivos de apoio** permite enviar a lista oficial e os modelos necessários na própria interface. Os envios são usados na sessão atual. Use os modelos com campos de mala direta incluídos no pacote local.
+Se a pasta de recursos não estiver disponível, a seção **Arquivos de apoio** permite enviar a lista oficial e os modelos necessários na própria interface. Os envios são usados na sessão atual. Use os modelos com campos de mala direta deste repositório.
